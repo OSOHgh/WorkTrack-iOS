@@ -273,18 +273,15 @@ struct LiquidGlassAmbientBackground: View {
 
 struct AdaptiveScreenContainerModifier: ViewModifier {
     var horizontalPadding: CGFloat?
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var containerWidth: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let isWideContainer = containerWidth >= 680 || (containerWidth == 0 && horizontalSizeClass == .regular)
         let isCompactNarrow = containerWidth > 0 && containerWidth < 390
-        let resolvedPadding = horizontalPadding ?? (isWideContainer ? 24 : (isCompactNarrow ? 14 : 16))
+        let resolvedPadding = horizontalPadding ?? (isCompactNarrow ? 12 : 16)
 
         content
-            .frame(maxWidth: isWideContainer ? 820 : .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, resolvedPadding)
-            .frame(maxWidth: .infinity, alignment: .center)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { newWidth in
@@ -298,6 +295,41 @@ struct AdaptiveScreenContainerModifier: ViewModifier {
 extension View {
     func adaptiveScreenContainer(horizontalPadding: CGFloat? = nil) -> some View {
         modifier(AdaptiveScreenContainerModifier(horizontalPadding: horizontalPadding))
+    }
+}
+
+struct AdaptiveRotationGrid<Primary: View, Secondary: View>: View {
+    let viewportSize: CGSize
+    var minLandscapeWidth: CGFloat = 620
+    var spacing: CGFloat = 16
+    @ViewBuilder let primary: () -> Primary
+    @ViewBuilder let secondary: () -> Secondary
+
+    private var useSideBySideLandscape: Bool {
+        viewportSize.width > viewportSize.height && viewportSize.width >= minLandscapeWidth
+    }
+
+    var body: some View {
+        if useSideBySideLandscape {
+            HStack(alignment: .top, spacing: spacing) {
+                VStack(spacing: spacing) {
+                    primary()
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                VStack(spacing: spacing) {
+                    secondary()
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        } else {
+            VStack(spacing: spacing) {
+                primary()
+                secondary()
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
     }
 }
 

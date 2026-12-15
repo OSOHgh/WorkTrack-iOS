@@ -11,6 +11,7 @@ struct FocusDashboardView: View {
 
     @State private var showingNewTaskSheet: Bool = false
     @State private var showingCertRenewedToast: Bool = false
+    @State private var viewportSize: CGSize = .zero
 
     // MARK: - Computed Overview Metrics
 
@@ -122,14 +123,24 @@ struct FocusDashboardView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         overviewHeaderCard
-                        statusDistributionCard
-                        if !categorySummaries.isEmpty {
-                            categoryBreakdownCard
+                        AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 620, spacing: 16) {
+                            statusDistributionCard
+                            if !categorySummaries.isEmpty {
+                                categoryBreakdownCard
+                            }
+                        } secondary: {
+                            scheduleAndActionCard
                         }
-                        scheduleAndActionCard
                     }
                     .adaptiveScreenContainer()
                     .padding(.vertical, 14)
+                }
+                .onGeometryChange(for: CGSize.self) { proxy in
+                    proxy.size
+                } action: { newSize in
+                    if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
+                        viewportSize = newSize
+                    }
                 }
             }
             .navigationTitle("工作概况")

@@ -27,22 +27,31 @@ struct TaskDetailView: View {
     @State private var selectedTaskPhotos: [PhotosPickerItem] = []
     @State private var showingTaskFileImporter: Bool = false
     @State private var attachmentError: String?
+    @State private var viewportSize: CGSize = .zero
 
     var body: some View {
         ZStack {
             LiquidGlassAmbientBackground()
 
             ScrollView {
-                VStack(spacing: 18) {
+                AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 640, spacing: 18) {
                     headerOverviewCard
                     customFollowUpRemindersCard
                     subtasksChecklistCard
+                } secondary: {
                     attachmentsGalleryCard
                     progressTimelineCard
                 }
                 .adaptiveScreenContainer()
                 .padding(.top, 12)
                 .padding(.bottom, 20)
+            }
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { newSize in
+                if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
+                    viewportSize = newSize
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 bottomFloatingActionBar

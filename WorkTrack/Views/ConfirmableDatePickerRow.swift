@@ -8,6 +8,7 @@ struct ConfirmableDatePickerRow: View {
     var showQuickPresets: Bool = true
     var onConfirm: ((Date) -> Void)? = nil
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var isPresented: Bool = false
     @State private var draftDate: Date = Date()
 
@@ -139,7 +140,11 @@ struct ConfirmableDatePickerRow: View {
                     }
                 }
             }
-            .presentationDetents(displayedComponents == [.hourAndMinute] ? [.medium] : [.fraction(0.78), .large])
+            .presentationDetents(
+                verticalSizeClass == .compact
+                    ? [.large]
+                    : (displayedComponents == [.hourAndMinute] ? [.medium, .large] : [.fraction(0.78), .large])
+            )
         }
     }
 

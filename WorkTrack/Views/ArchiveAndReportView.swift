@@ -29,6 +29,7 @@ struct ArchiveAndReportView: View {
     @State private var includePendingFollowUps: Bool = true
     @State private var copiedToastVisible: Bool = false
     @State private var reportPreviewMode: Int = 0 // 0 = 排版预览, 1 = 纯文本原文
+    @State private var viewportSize: CGSize = .zero
 
     private var archivedTasks: [WorkTask] {
         allTasks
@@ -323,175 +324,188 @@ struct ArchiveAndReportView: View {
 
     private var reportBuilderView: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                // Report Configuration Card
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("一键生成周报 / 月报文本汇总", systemImage: "doc.text.magnifyingglass")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(TaskTagColor.indigo.swiftUIColor)
-
-                    Picker("统计周期", selection: $selectedPreset) {
-                        ForEach(ReportRangePreset.allCases) { preset in
-                            Text(preset.displayName).tag(preset)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: selectedPreset) { _, newPreset in
-                        copiedToastVisible = false
-                        if newPreset != .custom {
-                            let interval = ReportGenerator.dateInterval(for: newPreset)
-                            customStartDate = interval.start
-                            customEndDate = interval.end
-                        }
-                    }
-
-                    if selectedPreset == .custom {
-                        VStack(spacing: 10) {
-                            ConfirmableDatePickerRow(
-                                title: "起始日期",
-                                selection: $customStartDate,
-                                displayedComponents: [.date],
-                                accentColor: TaskTagColor.indigo.swiftUIColor,
-                                showQuickPresets: false
-                            )
-                            ConfirmableDatePickerRow(
-                                title: "结束日期",
-                                selection: $customEndDate,
-                                displayedComponents: [.date],
-                                accentColor: TaskTagColor.indigo.swiftUIColor,
-                                showQuickPresets: false
-                            )
-                        }
-                    }
-
-                    if !allCategories.isEmpty {
-                        HStack {
-                            Text("分类筛选")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Picker("分类标签", selection: $selectedCategoryFilter) {
-                                Text("全部分类").tag("")
-                                ForEach(allCategories, id: \.self) { cat in
-                                    Text(cat).tag(cat)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .onChange(of: selectedCategoryFilter) { _, _ in
-                                copiedToastVisible = false
-                            }
-                        }
-                    }
-
-                    Toggle("包含各事项详细进展时间线明细", isOn: $includeDetailedTimeline)
-                        .font(.caption.weight(.medium))
-
-                    Toggle("包含下阶段重点复追与待跟进计划", isOn: $includePendingFollowUps)
-                        .font(.caption.weight(.medium))
-
-                    HStack(spacing: 10) {
-                        Button {
-                            UIPasteboard.general.string = generatedReportText
-                            withAnimation {
-                                copiedToastVisible = true
-                            }
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .seconds(2))
-                                withAnimation {
-                                    copiedToastVisible = false
-                                }
-                            }
-                        } label: {
-                            Label(
-                                copiedToastVisible ? "已复制到剪贴板" : "一键复制全文",
-                                systemImage: copiedToastVisible ? "checkmark.circle.fill" : "doc.on.doc.fill"
-                            )
-                            .font(.subheadline.weight(.bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 11)
-                            .foregroundStyle(.white)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(TaskTagColor.indigo.gradient)
-                            )
-                        }
-                        .buttonStyle(.plain)
-
-                        ShareLink(
-                            item: generatedReportText,
-                            subject: Text("WorkTrack \(selectedPreset.displayName)"),
-                            message: Text(generatedReportText)
-                        ) {
-                            Label("分享 / 导出汇报", systemImage: "square.and.arrow.up")
-                                .font(.subheadline.weight(.bold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 11)
-                                .foregroundStyle(TaskTagColor.indigo.swiftUIColor)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(TaskTagColor.indigo.swiftUIColor.opacity(0.15))
-                                )
-                        }
-                    }
-                }
-                .padding(16)
-                .liquidGlassCard(tint: TaskTagColor.indigo.swiftUIColor)
-
-                // Clean Structured Preview Card
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 8) {
-                        Label("汇报预览", systemImage: "text.alignleft")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(TaskTagColor.sky.swiftUIColor)
-
-                        Spacer()
-
-                        Picker("预览模式", selection: $reportPreviewMode) {
-                            Text("排版预览").tag(0)
-                            Text("纯文本").tag(1)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 150)
-                    }
-
-                    if reportPreviewMode == 0 {
-                        structuredReportPreviewContent
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("复制粘贴后的实际文本效果")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(generatedReportText.count) 字")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Text(generatedReportText)
-                                .font(.footnote)
-                                .lineSpacing(6)
-                                .foregroundStyle(.primary)
-                                .textSelection(.enabled)
-                                .padding(14)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(Color.primary.opacity(0.04))
-                                )
-                        }
-                    }
-                }
-                .padding(16)
-                .liquidGlassCard(tint: TaskTagColor.sky.swiftUIColor)
+            AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 640, spacing: 16) {
+                reportConfigurationCard
+            } secondary: {
+                reportPreviewCard
             }
             .adaptiveScreenContainer()
             .padding(.bottom, 24)
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
+                viewportSize = newSize
+            }
+        }
+    }
+
+    private var reportConfigurationCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("一键生成周报 / 月报文本汇总", systemImage: "doc.text.magnifyingglass")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(TaskTagColor.indigo.swiftUIColor)
+
+            Picker("统计周期", selection: $selectedPreset) {
+                ForEach(ReportRangePreset.allCases) { preset in
+                    Text(preset.displayName).tag(preset)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: selectedPreset) { _, newPreset in
+                copiedToastVisible = false
+                if newPreset != .custom {
+                    let interval = ReportGenerator.dateInterval(for: newPreset)
+                    customStartDate = interval.start
+                    customEndDate = interval.end
+                }
+            }
+
+            if selectedPreset == .custom {
+                VStack(spacing: 10) {
+                    ConfirmableDatePickerRow(
+                        title: "起始日期",
+                        selection: $customStartDate,
+                        displayedComponents: [.date],
+                        accentColor: TaskTagColor.indigo.swiftUIColor,
+                        showQuickPresets: false
+                    )
+                    ConfirmableDatePickerRow(
+                        title: "结束日期",
+                        selection: $customEndDate,
+                        displayedComponents: [.date],
+                        accentColor: TaskTagColor.indigo.swiftUIColor,
+                        showQuickPresets: false
+                    )
+                }
+            }
+
+            if !allCategories.isEmpty {
+                HStack {
+                    Text("分类筛选")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Picker("分类标签", selection: $selectedCategoryFilter) {
+                        Text("全部分类").tag("")
+                        ForEach(allCategories, id: \.self) { cat in
+                            Text(cat).tag(cat)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: selectedCategoryFilter) { _, _ in
+                        copiedToastVisible = false
+                    }
+                }
+            }
+
+            Toggle("包含各事项详细进展时间线明细", isOn: $includeDetailedTimeline)
+                .font(.caption.weight(.medium))
+
+            Toggle("包含下阶段重点复追与待跟进计划", isOn: $includePendingFollowUps)
+                .font(.caption.weight(.medium))
+
+            HStack(spacing: 10) {
+                Button {
+                    UIPasteboard.general.string = generatedReportText
+                    withAnimation {
+                        copiedToastVisible = true
+                    }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(2))
+                        withAnimation {
+                            copiedToastVisible = false
+                        }
+                    }
+                } label: {
+                    Label(
+                        copiedToastVisible ? "已复制到剪贴板" : "一键复制全文",
+                        systemImage: copiedToastVisible ? "checkmark.circle.fill" : "doc.on.doc.fill"
+                    )
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .foregroundStyle(.white)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(TaskTagColor.indigo.gradient)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                ShareLink(
+                    item: generatedReportText,
+                    subject: Text("WorkTrack \(selectedPreset.displayName)"),
+                    message: Text(generatedReportText)
+                ) {
+                    Label("分享 / 导出汇报", systemImage: "square.and.arrow.up")
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .foregroundStyle(TaskTagColor.indigo.swiftUIColor)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(TaskTagColor.indigo.swiftUIColor.opacity(0.15))
+                        )
+                }
+            }
+        }
+        .padding(16)
+        .liquidGlassCard(tint: TaskTagColor.indigo.swiftUIColor)
+    }
+
+    private var reportPreviewCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Label("汇报预览", systemImage: "text.alignleft")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(TaskTagColor.sky.swiftUIColor)
+
+                Spacer()
+
+                Picker("预览模式", selection: $reportPreviewMode) {
+                    Text("排版预览").tag(0)
+                    Text("纯文本").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+            }
+
+            if reportPreviewMode == 0 {
+                structuredReportPreviewContent
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("复制粘贴后的实际文本效果")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(generatedReportText.count) 字")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Text(generatedReportText)
+                        .font(.footnote)
+                        .lineSpacing(6)
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color.primary.opacity(0.04))
+                        )
+                }
+            }
+        }
+        .padding(16)
+        .liquidGlassCard(tint: TaskTagColor.sky.swiftUIColor)
     }
 
     // MARK: - Clean Structured Visual Report Preview

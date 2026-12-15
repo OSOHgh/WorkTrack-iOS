@@ -38,6 +38,7 @@ struct ReminderSettingsView: View {
     @State private var clearExistingOnRestore: Bool = false
     @State private var statusAlertTitle: String = ""
     @State private var statusAlertMessage: String?
+    @State private var viewportSize: CGSize = .zero
 
     var body: some View {
         NavigationStack {
@@ -45,14 +46,22 @@ struct ReminderSettingsView: View {
                 LiquidGlassAmbientBackground()
 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 640, spacing: 18) {
                         routineRemindersCard
-                        sideloadCertificateHelperCard
                         notificationQueueStatusCard
+                    } secondary: {
+                        sideloadCertificateHelperCard
                         localBackupAndRestoreCard
                     }
                     .adaptiveScreenContainer()
                     .padding(.vertical, 14)
+                }
+                .onGeometryChange(for: CGSize.self) { proxy in
+                    proxy.size
+                } action: { newSize in
+                    if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
+                        viewportSize = newSize
+                    }
                 }
             }
             .navigationTitle("提醒与备份")
