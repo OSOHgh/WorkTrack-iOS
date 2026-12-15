@@ -274,13 +274,24 @@ struct LiquidGlassAmbientBackground: View {
 struct AdaptiveScreenContainerModifier: ViewModifier {
     var horizontalPadding: CGFloat?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var containerWidth: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let resolvedPadding = horizontalPadding ?? (horizontalSizeClass == .regular ? 20 : 16)
+        let isWideContainer = containerWidth >= 680 || (containerWidth == 0 && horizontalSizeClass == .regular)
+        let isCompactNarrow = containerWidth > 0 && containerWidth < 390
+        let resolvedPadding = horizontalPadding ?? (isWideContainer ? 24 : (isCompactNarrow ? 14 : 16))
+
         content
-            .frame(maxWidth: horizontalSizeClass == .regular ? 720 : .infinity, alignment: .leading)
+            .frame(maxWidth: isWideContainer ? 820 : .infinity, alignment: .leading)
             .padding(.horizontal, resolvedPadding)
             .frame(maxWidth: .infinity, alignment: .center)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { newWidth in
+                if abs(newWidth - containerWidth) > 1 {
+                    containerWidth = newWidth
+                }
+            }
     }
 }
 

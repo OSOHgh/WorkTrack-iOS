@@ -217,107 +217,123 @@ struct OutcomeDecisionSheet: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
 
-            HStack(alignment: .top, spacing: 10) {
-                // Mode A: Needs Continued Tracking
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                        needsContinuedTracking = true
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Image(systemName: "arrow.clockwise.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(TaskTagColor.violet.swiftUIColor)
-                            Spacer()
-                            if needsContinuedTracking {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .foregroundStyle(TaskTagColor.violet.swiftUIColor)
-                            }
-                        }
-                        Text("仍需继续追踪")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text("阶段产出已记录，设定后续复追时间点，到点自动系统提醒")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(
-                                needsContinuedTracking
-                                    ? TaskTagColor.violet.swiftUIColor.opacity(0.16)
-                                    : Color.primary.opacity(0.04)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(
-                                        needsContinuedTracking ? TaskTagColor.violet.swiftUIColor : Color.clear,
-                                        lineWidth: 1.6
-                                    )
-                            )
-                    )
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    continuedTrackingModeCard
+                        .frame(minWidth: 155, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    archiveModeCard
+                        .frame(minWidth: 155, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .buttonStyle(.plain)
+                .fixedSize(horizontal: false, vertical: true)
 
-                // Mode B: Complete & Archive
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                        needsContinuedTracking = false
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Image(systemName: "archivebox.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(TaskTagColor.emerald.swiftUIColor)
-                            Spacer()
-                            if !needsContinuedTracking {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .foregroundStyle(TaskTagColor.emerald.swiftUIColor)
-                            }
-                        }
-                        Text("确认完成并归档")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text("事项彻底闭环，清除后续提醒并存入工作成果库与周报统计")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(
-                                !needsContinuedTracking
-                                    ? TaskTagColor.emerald.swiftUIColor.opacity(0.16)
-                                    : Color.primary.opacity(0.04)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(
-                                        !needsContinuedTracking ? TaskTagColor.emerald.swiftUIColor : Color.clear,
-                                        lineWidth: 1.6
-                                    )
-                            )
-                    )
+                VStack(spacing: 10) {
+                    continuedTrackingModeCard
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    archiveModeCard
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .buttonStyle(.plain)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .liquidGlassCard(
             tint: needsContinuedTracking ? TaskTagColor.violet.swiftUIColor : TaskTagColor.emerald.swiftUIColor
         )
+    }
+
+    private var continuedTrackingModeCard: some View {
+        Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                needsContinuedTracking = true
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "arrow.clockwise.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(TaskTagColor.violet.swiftUIColor)
+                    Spacer()
+                    if needsContinuedTracking {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(TaskTagColor.violet.swiftUIColor)
+                    }
+                }
+                Text("仍需继续追踪")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text("阶段产出已记录，设定后续复追时间点，到点自动系统提醒")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(
+                        needsContinuedTracking
+                            ? TaskTagColor.violet.swiftUIColor.opacity(0.16)
+                            : Color.primary.opacity(0.04)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(
+                                needsContinuedTracking ? TaskTagColor.violet.swiftUIColor : Color.clear,
+                                lineWidth: 1.6
+                            )
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var archiveModeCard: some View {
+        Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                needsContinuedTracking = false
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "archivebox.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(TaskTagColor.emerald.swiftUIColor)
+                    Spacer()
+                    if !needsContinuedTracking {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(TaskTagColor.emerald.swiftUIColor)
+                    }
+                }
+                Text("确认完成并归档")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text("事项彻底闭环，清除后续提醒并存入工作成果库与周报统计")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(
+                        !needsContinuedTracking
+                            ? TaskTagColor.emerald.swiftUIColor.opacity(0.16)
+                            : Color.primary.opacity(0.04)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(
+                                !needsContinuedTracking ? TaskTagColor.emerald.swiftUIColor : Color.clear,
+                                lineWidth: 1.6
+                            )
+                    )
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var continuedTrackingConfigCard: some View {

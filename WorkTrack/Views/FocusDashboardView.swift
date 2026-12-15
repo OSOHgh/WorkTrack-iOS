@@ -203,7 +203,7 @@ struct FocusDashboardView: View {
                 .buttonStyle(.plain)
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145, maximum: 220), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 240), spacing: 10)], spacing: 10) {
                 tappableMetricTile(
                     title: "全部活动中",
                     value: "\(activeTasks.count)",
