@@ -123,7 +123,7 @@ struct FocusDashboardView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         overviewHeaderCard
-                        AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 620, spacing: 16) {
+                        AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 580, spacing: 16) {
                             statusDistributionCard
                             if !categorySummaries.isEmpty {
                                 categoryBreakdownCard

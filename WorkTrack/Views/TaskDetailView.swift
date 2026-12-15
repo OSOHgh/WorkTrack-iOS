@@ -12,6 +12,7 @@ struct TaskDetailView: View {
     @Query private var allRoutines: [RoutineReminderRule]
 
     @Bindable var task: WorkTask
+    var isEmbeddedInDuoPane: Bool = false
 
     // Sheets & Modals
     @State private var showingEditSheet: Bool = false
@@ -30,17 +31,52 @@ struct TaskDetailView: View {
     @State private var viewportSize: CGSize = .zero
 
     var body: some View {
+        Group {
+            if isEmbeddedInDuoPane {
+                detailCoreView
+            } else {
+                detailCoreView
+                    .navigationTitle("工作详情与进展追踪")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                showingEditSheet = true
+                            } label: {
+                                Label("编辑", systemImage: "slider.horizontal.3")
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
+    private var detailCoreView: some View {
         ZStack {
-            LiquidGlassAmbientBackground()
+            if !isEmbeddedInDuoPane {
+                LiquidGlassAmbientBackground()
+            }
 
             ScrollView {
-                AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 640, spacing: 18) {
-                    headerOverviewCard
-                    customFollowUpRemindersCard
-                    subtasksChecklistCard
-                } secondary: {
-                    attachmentsGalleryCard
-                    progressTimelineCard
+                Group {
+                    if isEmbeddedInDuoPane {
+                        VStack(spacing: 16) {
+                            headerOverviewCard
+                            customFollowUpRemindersCard
+                            subtasksChecklistCard
+                            attachmentsGalleryCard
+                            progressTimelineCard
+                        }
+                    } else {
+                        AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 680, spacing: 18) {
+                            headerOverviewCard
+                            customFollowUpRemindersCard
+                            subtasksChecklistCard
+                        } secondary: {
+                            attachmentsGalleryCard
+                            progressTimelineCard
+                        }
+                    }
                 }
                 .adaptiveScreenContainer()
                 .padding(.top, 12)
@@ -57,17 +93,6 @@ struct TaskDetailView: View {
                 bottomFloatingActionBar
                     .adaptiveScreenContainer()
                     .padding(.bottom, 6)
-            }
-        }
-        .navigationTitle("工作详情与进展追踪")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingEditSheet = true
-                } label: {
-                    Label("编辑", systemImage: "slider.horizontal.3")
-                }
             }
         }
         .sheet(isPresented: $showingEditSheet) {
@@ -125,25 +150,44 @@ struct TaskDetailView: View {
                 }
                 Spacer(minLength: 8)
 
-                Menu {
-                    ForEach(TaskStatus.allCases) { statusOption in
-                        Button {
-                            task.status = statusOption
-                            task.addProgressLog(
-                                content: "切换状态为「\(statusOption.displayName)」",
-                                type: .update
-                            )
-                            saveAndSyncNotifications()
-                        } label: {
-                            Label(statusOption.displayName, systemImage: statusOption.systemImage)
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(TaskStatus.allCases) { statusOption in
+                            Button {
+                                task.status = statusOption
+                                task.addProgressLog(
+                                    content: "切换状态为「\(statusOption.displayName)」",
+                                    type: .update
+                                )
+                                saveAndSyncNotifications()
+                            } label: {
+                                Label(statusOption.displayName, systemImage: statusOption.systemImage)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            TaskStatusBadge(status: task.status)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        TaskStatusBadge(status: task.status)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+
+                    if isEmbeddedInDuoPane {
+                        Button {
+                            showingEditSheet = true
+                        } label: {
+                            Label("编辑", systemImage: "slider.horizontal.3")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .foregroundStyle(task.tagColor.swiftUIColor)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(task.tagColor.swiftUIColor.opacity(0.14))
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }

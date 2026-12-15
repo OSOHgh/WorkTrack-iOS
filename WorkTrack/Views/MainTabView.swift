@@ -36,34 +36,27 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            FocusDashboardView { request in
-                boardFilterRequest = request
-                selectedTab = .board
-            }
-            .tabItem {
-                Label("工作概况", systemImage: "chart.bar.doc.horizontal.fill")
+            Tab("工作概况", systemImage: "chart.bar.doc.horizontal.fill", value: AppTab.focus) {
+                FocusDashboardView { request in
+                    boardFilterRequest = request
+                    selectedTab = .board
+                }
             }
             .badge(overdueAndFollowUpCount > 0 ? overdueAndFollowUpCount : 0)
-            .tag(AppTab.focus)
 
-            TaskBoardView(externalFilterRequest: $boardFilterRequest)
-                .tabItem {
-                    Label("全部待办", systemImage: "rectangle.grid.1x2.fill")
-                }
-                .tag(AppTab.board)
+            Tab("全部待办", systemImage: "rectangle.grid.1x2.fill", value: AppTab.board) {
+                TaskBoardView(externalFilterRequest: $boardFilterRequest)
+            }
 
-            ArchiveAndReportView()
-                .tabItem {
-                    Label("归档与周报", systemImage: "archivebox.circle.fill")
-                }
-                .tag(AppTab.archiveAndReport)
+            Tab("归档与周报", systemImage: "archivebox.circle.fill", value: AppTab.archiveAndReport) {
+                ArchiveAndReportView()
+            }
 
-            ReminderSettingsView()
-                .tabItem {
-                    Label("提醒与备份", systemImage: "bell.badge.fill")
-                }
-                .tag(AppTab.settings)
+            Tab("提醒与备份", systemImage: "bell.badge.fill", value: AppTab.settings) {
+                ReminderSettingsView()
+            }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .tint(TaskTagColor.sky.swiftUIColor)
         .onChange(of: notificationManager.pendingDeepLinkTaskID, initial: true) { _, _ in
             resolvePendingDeepLinkIfNeeded()

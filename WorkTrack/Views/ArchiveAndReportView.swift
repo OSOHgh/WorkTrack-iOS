@@ -19,6 +19,7 @@ struct ArchiveAndReportView: View {
     @State private var selectedSegment: ArchiveReportSubTab = .archiveLibrary
     @State private var archiveSearchText: String = ""
     @State private var selectedArchivedTask: WorkTask?
+    @State private var duoSelectedArchivedTaskID: UUID? = nil
 
     // Report Builder States
     @State private var selectedPreset: ReportRangePreset = .thisWeek
@@ -30,6 +31,17 @@ struct ArchiveAndReportView: View {
     @State private var copiedToastVisible: Bool = false
     @State private var reportPreviewMode: Int = 0 // 0 = 排版预览, 1 = 纯文本原文
     @State private var viewportSize: CGSize = .zero
+
+    private var isDuoExpanded: Bool {
+        viewportSize.width >= 580
+    }
+
+    private var activeDuoArchivedTask: WorkTask? {
+        if let id = duoSelectedArchivedTaskID, let match = archivedTasks.first(where: { $0.id == id }) {
+            return match
+        }
+        return archivedTasks.first
+    }
 
     private var archivedTasks: [WorkTask] {
         allTasks
@@ -161,7 +173,21 @@ struct ArchiveAndReportView: View {
                     }
                 }
             }
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { newSize in
+                if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
+                    viewportSize = newSize
+                }
+            }
+            .onChange(of: isDuoExpanded) { _, expanded in
+                if expanded, let pushed = selectedArchivedTask {
+                    duoSelectedArchivedTaskID = pushed.id
+                    selectedArchivedTask = nil
+                }
+            }
             .navigationTitle("归档成果与周报汇总")
+            .navigationBarTitleDisplayMode(isDuoExpanded ? .inline : .automatic)
             .navigationDestination(item: $selectedArchivedTask) { task in
                 TaskDetailView(task: task)
             }
@@ -171,6 +197,35 @@ struct ArchiveAndReportView: View {
     // MARK: - Segment 1: Archived Outcomes Library (List with Left-Swipe Delete)
 
     private var archiveLibraryView: some View {
+        Group {
+            if isDuoExpanded {
+                HStack(spacing: 0) {
+                    archiveListView(isDuoPane: true)
+                        .frame(width: max(270, min(370, viewportSize.width * 0.42)))
+
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.08))
+                        .frame(width: 1)
+                        .ignoresSafeArea(edges: .bottom)
+
+                    Group {
+                        if let activeTask = activeDuoArchivedTask {
+                            TaskDetailView(task: activeTask, isEmbeddedInDuoPane: true)
+                                .id(activeTask.id)
+                        } else {
+                            duoArchiveEmptyPlaceholder
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                archiveListView(isDuoPane: false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func archiveListView(isDuoPane: Bool) -> some View {
         List {
             Section {
                 HStack(spacing: 8) {
@@ -192,8 +247,8 @@ struct ArchiveAndReportView: View {
                 .liquidGlassCard(tint: TaskTagColor.emerald.swiftUIColor, cornerRadius: 16)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
-                .adaptiveScreenContainer()
+                .listRowInsets(EdgeInsets(top: 4, leading: isDuoPane ? 12 : 0, bottom: 8, trailing: isDuoPane ? 12 : 0))
+                .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
             }
 
             if archivedTasks.isEmpty {
@@ -214,15 +269,22 @@ struct ArchiveAndReportView: View {
                     .liquidGlassCard(tint: TaskTagColor.emerald.swiftUIColor)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 16, trailing: 0))
-                    .adaptiveScreenContainer()
+                    .listRowInsets(EdgeInsets(top: 6, leading: isDuoPane ? 12 : 0, bottom: 16, trailing: isDuoPane ? 12 : 0))
+                    .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
                 }
             } else {
                 Section {
                     ForEach(archivedTasks) { task in
+                        let isSelected = isDuoPane && activeDuoArchivedTask?.id == task.id
                         VStack(alignment: .leading, spacing: 10) {
                             Button {
-                                selectedArchivedTask = task
+                                if isDuoPane {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        duoSelectedArchivedTaskID = task.id
+                                    }
+                                } else {
+                                    selectedArchivedTask = task
+                                }
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
@@ -301,10 +363,16 @@ struct ArchiveAndReportView: View {
                         }
                         .padding(16)
                         .liquidGlassCard(tint: task.tagColor.swiftUIColor)
+                        .overlay {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(task.tagColor.swiftUIColor.opacity(0.85), lineWidth: 2)
+                            }
+                        }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 8, trailing: 0))
-                        .adaptiveScreenContainer()
+                        .listRowInsets(EdgeInsets(top: 6, leading: isDuoPane ? 12 : 0, bottom: 8, trailing: isDuoPane ? 12 : 0))
+                        .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 deleteArchivedTask(task)
@@ -320,24 +388,35 @@ struct ArchiveAndReportView: View {
         .scrollContentBackground(.hidden)
     }
 
+    private var duoArchiveEmptyPlaceholder: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "archivebox.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(TaskTagColor.emerald.gradient)
+            Text("选择左侧已归档工作查看完整成果")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.primary)
+            Text("所有历史进展时间线、附件与工作结果均可在此展开预览。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(32)
+        .liquidGlassCard(tint: TaskTagColor.emerald.swiftUIColor, cornerRadius: 24)
+        .padding(24)
+    }
+
     // MARK: - Segment 2: One-Click Weekly / Monthly Text Report Generator
 
     private var reportBuilderView: some View {
         ScrollView {
-            AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 640, spacing: 16) {
+            AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 580, spacing: 16) {
                 reportConfigurationCard
             } secondary: {
                 reportPreviewCard
             }
             .adaptiveScreenContainer()
             .padding(.bottom, 24)
-        }
-        .onGeometryChange(for: CGSize.self) { proxy in
-            proxy.size
-        } action: { newSize in
-            if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
-                viewportSize = newSize
-            }
         }
     }
 
@@ -725,6 +804,12 @@ struct ArchiveAndReportView: View {
     // MARK: - Actions
 
     private func reopenArchivedTask(_ task: WorkTask) {
+        if duoSelectedArchivedTaskID == task.id {
+            duoSelectedArchivedTaskID = nil
+        }
+        if selectedArchivedTask?.id == task.id {
+            selectedArchivedTask = nil
+        }
         let nextDate = Date().addingTimeInterval(3600 * 24)
         task.reopenForTracking(
             nextFollowUpAt: nextDate,
@@ -740,6 +825,12 @@ struct ArchiveAndReportView: View {
     }
 
     private func deleteArchivedTask(_ task: WorkTask) {
+        if duoSelectedArchivedTaskID == task.id {
+            duoSelectedArchivedTaskID = nil
+        }
+        if selectedArchivedTask?.id == task.id {
+            selectedArchivedTask = nil
+        }
         for attachment in task.attachments {
             AttachmentStore.shared.deleteAttachment(attachment)
         }

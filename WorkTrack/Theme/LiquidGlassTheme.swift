@@ -300,17 +300,19 @@ extension View {
 
 struct AdaptiveRotationGrid<Primary: View, Secondary: View>: View {
     let viewportSize: CGSize
-    var minLandscapeWidth: CGFloat = 620
+    var minLandscapeWidth: CGFloat = 580
     var spacing: CGFloat = 16
     @ViewBuilder let primary: () -> Primary
     @ViewBuilder let secondary: () -> Secondary
 
-    private var useSideBySideLandscape: Bool {
-        viewportSize.width > viewportSize.height && viewportSize.width >= minLandscapeWidth
+    /// Activates full-bleed 2-column layout on iPhone Duo unfolded inner screen
+    /// (both Portrait ~626pt and Landscape ~890pt) as well as wide landscape screens.
+    private var useTwoColumnLayout: Bool {
+        viewportSize.width >= minLandscapeWidth
     }
 
     var body: some View {
-        if useSideBySideLandscape {
+        if useTwoColumnLayout {
             HStack(alignment: .top, spacing: spacing) {
                 VStack(spacing: spacing) {
                     primary()

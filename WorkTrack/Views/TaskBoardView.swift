@@ -17,10 +17,23 @@ struct TaskBoardView: View {
 
     @State private var showingNewTaskSheet: Bool = false
     @State private var selectedTaskForDetail: WorkTask?
+    @State private var duoSelectedTaskID: UUID? = nil
     @State private var taskForProgressFollowUp: WorkTask?
     @State private var taskForOutcomeDecision: WorkTask?
+    @State private var viewportSize: CGSize = .zero
 
     private let activeStatuses: [TaskStatus] = [.todo, .inProgress, .waiting, .followUp]
+
+    private var isDuoExpanded: Bool {
+        viewportSize.width >= 580
+    }
+
+    private var activeDuoTask: WorkTask? {
+        if let id = duoSelectedTaskID, let match = filteredTasks.first(where: { $0.id == id }) {
+            return match
+        }
+        return filteredTasks.first
+    }
 
     init(externalFilterRequest: Binding<BoardFilterRequest?> = .constant(nil)) {
         self._externalFilterRequest = externalFilterRequest
@@ -95,101 +108,45 @@ struct TaskBoardView: View {
             ZStack {
                 LiquidGlassAmbientBackground()
 
-                List {
-                    Section {
-                        filterHeaderSection
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 8, trailing: 0))
-                            .adaptiveScreenContainer()
-                    }
+                if isDuoExpanded {
+                    HStack(spacing: 0) {
+                        taskBoardListView(isDuoPane: true)
+                            .frame(width: max(270, min(370, viewportSize.width * 0.42)))
 
-                    if filteredTasks.isEmpty {
-                        Section {
-                            emptyBoardStateCard
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 16, trailing: 0))
-                                .adaptiveScreenContainer()
-                        }
-                    } else {
-                        Section {
-                            ForEach(filteredTasks) { task in
-                                FocusTaskGlassCard(
-                                    task: task,
-                                    onOpenDetail: {
-                                        selectedTaskForDetail = task
-                                    },
-                                    onProgressAndFollowUp: {
-                                        taskForProgressFollowUp = task
-                                    },
-                                    onOutcomeDecision: {
-                                        taskForOutcomeDecision = task
-                                    }
-                                )
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 8, trailing: 0))
-                                .adaptiveScreenContainer()
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        deleteTask(task)
-                                    } label: {
-                                        Label("删除", systemImage: "trash.fill")
-                                    }
-                                }
-                                .contextMenu {
-                                    ForEach(activeStatuses) { newStatus in
-                                        Button {
-                                            task.status = newStatus
-                                            task.addProgressLog(content: "切换工作状态为「\(newStatus.displayName)」", type: .update)
-                                            try? modelContext.save()
-                                        } label: {
-                                            Label("设为\(newStatus.displayName)", systemImage: newStatus.systemImage)
-                                        }
-                                    }
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.08))
+                            .frame(width: 1)
+                            .ignoresSafeArea(edges: .bottom)
 
-                                    Divider()
-
-                                    Button(role: .destructive) {
-                                        deleteTask(task)
-                                    } label: {
-                                        Label("删除该工作待办", systemImage: "trash")
-                                    }
-                                }
+                        Group {
+                            if let activeTask = activeDuoTask {
+                                TaskDetailView(task: activeTask, isEmbeddedInDuoPane: true)
+                                    .id(activeTask.id)
+                            } else {
+                                duoEmptyDetailPlaceholder
                             }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                } else {
+                    taskBoardListView(isDuoPane: false)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .safeAreaInset(edge: .bottom, alignment: .trailing) {
-                    // Floating + 新建工作待办 Liquid Glass button
-                    Button {
-                        showingNewTaskSheet = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.title3)
-                            Text("新建工作待办")
-                                .font(.subheadline.weight(.bold))
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
-                        .foregroundStyle(.white)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(TaskTagColor.sky.gradient)
-                                .shadow(color: TaskTagColor.sky.swiftUIColor.opacity(0.35), radius: 14, x: 0, y: 6)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 16)
-                    .padding(.bottom, 8)
+            }
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { newSize in
+                if abs(newSize.width - viewportSize.width) > 1 || abs(newSize.height - viewportSize.height) > 1 {
+                    viewportSize = newSize
+                }
+            }
+            .onChange(of: isDuoExpanded) { _, expanded in
+                if expanded, let pushed = selectedTaskForDetail {
+                    duoSelectedTaskID = pushed.id
+                    selectedTaskForDetail = nil
                 }
             }
             .navigationTitle("全部工作与追踪看板")
+            .navigationBarTitleDisplayMode(isDuoExpanded ? .inline : .automatic)
             .searchable(text: $searchText, prompt: "搜索工作标题、分类标签、进展或结果...")
             .navigationDestination(item: $selectedTaskForDetail) { task in
                 TaskDetailView(task: task)
@@ -218,6 +175,140 @@ struct TaskBoardView: View {
                 OutcomeDecisionSheet(task: task)
             }
         }
+    }
+
+    @ViewBuilder
+    private func taskBoardListView(isDuoPane: Bool) -> some View {
+        List {
+            Section {
+                filterHeaderSection
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: isDuoPane ? 12 : 0, bottom: 8, trailing: isDuoPane ? 12 : 0))
+                    .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
+            }
+
+            if filteredTasks.isEmpty {
+                Section {
+                    emptyBoardStateCard
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 6, leading: isDuoPane ? 12 : 0, bottom: 16, trailing: isDuoPane ? 12 : 0))
+                        .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
+                }
+            } else {
+                Section {
+                    ForEach(filteredTasks) { task in
+                        let isSelected = isDuoPane && activeDuoTask?.id == task.id
+                        FocusTaskGlassCard(
+                            task: task,
+                            isSelectedInDuo: isSelected,
+                            onOpenDetail: {
+                                if isDuoPane {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        duoSelectedTaskID = task.id
+                                    }
+                                } else {
+                                    selectedTaskForDetail = task
+                                }
+                            },
+                            onProgressAndFollowUp: {
+                                taskForProgressFollowUp = task
+                            },
+                            onOutcomeDecision: {
+                                taskForOutcomeDecision = task
+                            }
+                        )
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 6, leading: isDuoPane ? 12 : 0, bottom: 8, trailing: isDuoPane ? 12 : 0))
+                        .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                deleteTask(task)
+                            } label: {
+                                Label("删除", systemImage: "trash.fill")
+                            }
+                        }
+                        .contextMenu {
+                            ForEach(activeStatuses) { newStatus in
+                                Button {
+                                    task.status = newStatus
+                                    task.addProgressLog(content: "切换工作状态为「\(newStatus.displayName)」", type: .update)
+                                    try? modelContext.save()
+                                } label: {
+                                    Label("设为\(newStatus.displayName)", systemImage: newStatus.systemImage)
+                                }
+                            }
+
+                            Divider()
+
+                            Button(role: .destructive) {
+                                deleteTask(task)
+                            } label: {
+                                Label("删除该工作待办", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom, alignment: .trailing) {
+            Button {
+                showingNewTaskSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
+                    Text("新建工作待办")
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, isDuoPane ? 16 : 20)
+                .padding(.vertical, isDuoPane ? 12 : 14)
+                .foregroundStyle(.white)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(TaskTagColor.sky.gradient)
+                        .shadow(color: TaskTagColor.sky.swiftUIColor.opacity(0.35), radius: 14, x: 0, y: 6)
+                )
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, isDuoPane ? 12 : 16)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private var duoEmptyDetailPlaceholder: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "rectangle.split.2x1.fill")
+                .font(.system(size: 46))
+                .foregroundStyle(TaskTagColor.sky.gradient)
+            Text("选择左侧待办即可实时查看与追踪")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.primary)
+            Text("在展开大屏下，左侧浏览筛选待办，右侧同步管理子步骤、附件与进展复追。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+            Button {
+                showingNewTaskSheet = true
+            } label: {
+                Label("新建工作待办", systemImage: "plus.circle.fill")
+                    .font(.subheadline.weight(.bold))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .foregroundStyle(.white)
+                    .background(Capsule(style: .continuous).fill(TaskTagColor.sky.gradient))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(32)
+        .liquidGlassCard(tint: TaskTagColor.sky.swiftUIColor, cornerRadius: 24)
+        .padding(24)
     }
 
     // MARK: - Filter Header
@@ -422,6 +513,12 @@ struct TaskBoardView: View {
     }
 
     private func deleteTask(_ task: WorkTask) {
+        if duoSelectedTaskID == task.id {
+            duoSelectedTaskID = nil
+        }
+        if selectedTaskForDetail?.id == task.id {
+            selectedTaskForDetail = nil
+        }
         for attachment in task.attachments {
             AttachmentStore.shared.deleteAttachment(attachment)
         }
@@ -441,10 +538,23 @@ struct TaskBoardView: View {
     }
 }
 
+struct DuoOptionalAdaptiveContainer: ViewModifier {
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.adaptiveScreenContainer()
+        } else {
+            content
+        }
+    }
+}
+
 // MARK: - Task Board Liquid Glass Card
 
 struct FocusTaskGlassCard: View {
     @Bindable var task: WorkTask
+    var isSelectedInDuo: Bool = false
     var onOpenDetail: () -> Void
     var onProgressAndFollowUp: () -> Void
     var onOutcomeDecision: () -> Void
@@ -575,5 +685,11 @@ struct FocusTaskGlassCard: View {
         }
         .padding(16)
         .liquidGlassCard(tint: task.tagColor.swiftUIColor)
+        .overlay {
+            if isSelectedInDuo {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(task.tagColor.swiftUIColor.opacity(0.85), lineWidth: 2)
+            }
+        }
     }
 }

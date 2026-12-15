@@ -46,7 +46,7 @@ struct ReminderSettingsView: View {
                 LiquidGlassAmbientBackground()
 
                 ScrollView {
-                    AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 640, spacing: 18) {
+                    AdaptiveRotationGrid(viewportSize: viewportSize, minLandscapeWidth: 580, spacing: 18) {
                         routineRemindersCard
                         notificationQueueStatusCard
                     } secondary: {

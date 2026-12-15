@@ -33,10 +33,21 @@ permissions:
 jobs:
   build-unsigned-ipa:
     name: Build WorkTrack Unsigned IPA
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Select Latest Xcode 27 Toolchain (iOS 27.1+ SDK for iPhone Duo)
+        run: |
+          ls -la /Applications | grep -i Xcode || true
+          LATEST_XCODE=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$LATEST_XCODE" ]; then
+            echo "Selecting Xcode: $LATEST_XCODE"
+            sudo xcode-select -s "$LATEST_XCODE"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks
 
       - name: Install or Verify XcodeGen
         run: |
@@ -47,11 +58,6 @@ jobs:
         run: |
           xcodegen generate
           ls -la WorkTrack.xcodeproj
-
-      - name: Show Xcode & SDK Versions
-        run: |
-          xcodebuild -version
-          xcodebuild -showsdks
 
       - name: Build Unsigned Release App (iphoneos)
         run: |
@@ -65,13 +71,15 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Verify Native Full-Screen Info.plist Keys
+      - name: Verify iPhone Duo Full-Screen & iOS 27 SDK Info.plist Keys
         run: |
           PLIST="build/Build/Products/Release-iphoneos/WorkTrack.app/Info.plist"
           plutil -p "$PLIST"
           plutil -p "$PLIST" | grep -q '"UILaunchScreen"'
           plutil -p "$PLIST" | grep -q '"NSPhotoLibraryUsageDescription"'
           plutil -p "$PLIST" | grep -q '"UISupportedInterfaceOrientations"'
+          plutil -p "$PLIST" | grep -q '"UIApplicationSupportsMultipleScenes" => 1'
+          plutil -p "$PLIST" | grep -q '"DTSDKName" => "iphoneos27'
 
       - name: Package Unsigned .ipa
         run: |
