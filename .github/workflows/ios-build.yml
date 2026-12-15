@@ -75,11 +75,15 @@ jobs:
         run: |
           PLIST="build/Build/Products/Release-iphoneos/WorkTrack.app/Info.plist"
           plutil -p "$PLIST"
-          plutil -p "$PLIST" | grep -q '"UILaunchScreen"'
-          plutil -p "$PLIST" | grep -q '"NSPhotoLibraryUsageDescription"'
-          plutil -p "$PLIST" | grep -q '"UISupportedInterfaceOrientations"'
-          plutil -p "$PLIST" | grep -q '"UIApplicationSupportsMultipleScenes" => 1'
-          plutil -p "$PLIST" | grep -q '"DTSDKName" => "iphoneos27'
+          plutil -extract UILaunchScreen raw "$PLIST" >/dev/null
+          plutil -extract NSPhotoLibraryUsageDescription raw "$PLIST" >/dev/null
+          plutil -extract UISupportedInterfaceOrientations raw "$PLIST" >/dev/null
+          MULTI_SCENE=$(plutil -extract UIApplicationSceneManifest.UIApplicationSupportsMultipleScenes raw "$PLIST")
+          echo "UIApplicationSupportsMultipleScenes=$MULTI_SCENE"
+          test "$MULTI_SCENE" = "true" -o "$MULTI_SCENE" = "1"
+          SDK_NAME=$(plutil -extract DTSDKName raw "$PLIST")
+          echo "DTSDKName=$SDK_NAME"
+          echo "$SDK_NAME" | grep -q '^iphoneos27'
 
       - name: Package Unsigned .ipa
         run: |
