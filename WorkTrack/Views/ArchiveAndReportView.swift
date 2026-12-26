@@ -154,7 +154,7 @@ struct ArchiveAndReportView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                LiquidGlassAmbientBackground()
+                MinimalPaperBackground()
 
                 VStack(spacing: 12) {
                     Picker("功能切换", selection: $selectedSegment) {
@@ -373,6 +373,14 @@ struct ArchiveAndReportView: View {
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 6, leading: isDuoPane ? 12 : 0, bottom: 8, trailing: isDuoPane ? 12 : 0))
                         .modifier(DuoOptionalAdaptiveContainer(enabled: !isDuoPane))
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            Button {
+                                reopenArchivedTask(task)
+                            } label: {
+                                Label("重新激活", systemImage: "arrow.uturn.backward.circle.fill")
+                            }
+                            .tint(TaskTagColor.violet.swiftUIColor)
+                        }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 deleteArchivedTask(task)

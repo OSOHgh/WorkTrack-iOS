@@ -18,6 +18,7 @@ struct TaskDetailView: View {
     @State private var showingEditSheet: Bool = false
     @State private var showingOutcomeSheet: Bool = false
     @State private var showingProgressFollowUpSheet: Bool = false
+    @State private var showingFocusTimerSheet: Bool = false
     @State private var openSheetWithFollowUpEnabled: Bool = false
     @State private var previewingImageAttachment: AttachmentItem?
 
@@ -54,7 +55,7 @@ struct TaskDetailView: View {
     private var detailCoreView: some View {
         ZStack {
             if !isEmbeddedInDuoPane {
-                LiquidGlassAmbientBackground()
+                MinimalPaperBackground()
             }
 
             ScrollView {
@@ -100,6 +101,11 @@ struct TaskDetailView: View {
         }
         .sheet(isPresented: $showingOutcomeSheet) {
             OutcomeDecisionSheet(task: task)
+        }
+        .sheet(isPresented: $showingFocusTimerSheet) {
+            FocusTimerSheet(task: task) {
+                showingOutcomeSheet = true
+            }
         }
         .sheet(isPresented: $showingProgressFollowUpSheet) {
             ProgressFollowUpSheet(
@@ -624,55 +630,81 @@ struct TaskDetailView: View {
         )
     }
 
-    // MARK: - 6. Bottom Floating Action Bar
+    // MARK: - 6. Bottom Floating Action Bar (Minimalist 4-Action Glass Bar)
 
     private var bottomFloatingActionBar: some View {
-        HStack(spacing: 12) {
-            Button {
+        HStack(spacing: 6) {
+            floatingActionIconButton(
+                title: "进展复追",
+                icon: "plus.bubble.fill",
+                tint: TaskTagColor.sky.swiftUIColor,
+                isPrimary: false
+            ) {
                 openSheetWithFollowUpEnabled = false
                 showingProgressFollowUpSheet = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus.bubble.fill")
-                    Text("进展与复追")
-                        .fontWeight(.bold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .foregroundStyle(TaskTagColor.sky.swiftUIColor)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(TaskTagColor.sky.swiftUIColor.opacity(0.15))
-                )
             }
-            .buttonStyle(.plain)
 
-            Button {
-                showingOutcomeSheet = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "flag.checkered")
-                    Text("结果与归档")
-                        .fontWeight(.bold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .foregroundStyle(.white)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(task.tagColor.gradient)
-                )
+            floatingActionIconButton(
+                title: "专注计时",
+                icon: "timer",
+                tint: TaskTagColor.violet.swiftUIColor,
+                isPrimary: false
+            ) {
+                showingFocusTimerSheet = true
             }
-            .buttonStyle(.plain)
+
+            floatingActionIconButton(
+                title: "结果归档",
+                icon: "flag.checkered",
+                tint: task.tagColor.swiftUIColor,
+                isPrimary: true
+            ) {
+                showingOutcomeSheet = true
+            }
+
+            floatingActionIconButton(
+                title: "编辑",
+                icon: "slider.horizontal.3",
+                tint: .primary,
+                isPrimary: false
+            ) {
+                showingEditSheet = true
+            }
         }
-        .padding(10)
-        .liquidGlassFloatingBar(cornerRadius: 30)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .liquidGlassFloatingBar(cornerRadius: 28)
+    }
+
+    private func floatingActionIconButton(
+        title: String,
+        icon: String,
+        tint: Color,
+        isPrimary: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .foregroundStyle(isPrimary ? .white : tint)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        isPrimary
+                            ? AnyShapeStyle(task.tagColor.gradient)
+                            : AnyShapeStyle(tint.opacity(0.10))
+                    )
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Actions & Logic

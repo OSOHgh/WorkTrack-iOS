@@ -109,6 +109,7 @@ final class WorkTask {
     var subtasksData: Data
     var attachmentsData: Data
     var customFollowUpSchedulesData: Data
+    var sortOrder: Int = 0
 
     @Relationship(deleteRule: .cascade, inverse: \ProgressLog.task)
     var logs: [ProgressLog]
@@ -131,6 +132,7 @@ final class WorkTask {
         subtasks: [SubtaskItem] = [],
         attachments: [AttachmentItem] = [],
         customFollowUpSchedules: [FollowUpScheduleItem] = [],
+        sortOrder: Int = 0,
         logs: [ProgressLog] = []
     ) {
         self.id = id
@@ -150,6 +152,7 @@ final class WorkTask {
         self.subtasksData = ModelJSONCodec.encode(subtasks)
         self.attachmentsData = ModelJSONCodec.encode(attachments)
         self.customFollowUpSchedulesData = ModelJSONCodec.encode(customFollowUpSchedules)
+        self.sortOrder = sortOrder
         self.logs = logs
     }
 

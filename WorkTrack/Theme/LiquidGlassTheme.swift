@@ -216,7 +216,48 @@ extension View {
     }
 }
 
-// MARK: - Ambient Liquid Glass Canvas Background
+// MARK: - Ambient Liquid Glass & Minimal Paper Canvas Backgrounds
+
+struct MinimalPaperBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [
+                        Color(red: 0.06, green: 0.07, blue: 0.10),
+                        Color(red: 0.09, green: 0.10, blue: 0.14)
+                    ]
+                    : [
+                        Color(red: 0.985, green: 0.988, blue: 0.995),
+                        Color(red: 0.968, green: 0.975, blue: 0.990)
+                    ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                Circle()
+                    .fill(TaskTagColor.sky.swiftUIColor.opacity(colorScheme == .dark ? 0.08 : 0.06))
+                    .frame(width: width * 0.9, height: width * 0.9)
+                    .blur(radius: 90)
+                    .offset(x: -width * 0.25, y: -width * 0.35)
+
+                Circle()
+                    .fill(TaskTagColor.violet.swiftUIColor.opacity(colorScheme == .dark ? 0.06 : 0.04))
+                    .frame(width: width * 0.75, height: width * 0.75)
+                    .blur(radius: 95)
+                    .offset(x: width * 0.45, y: -width * 0.20)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+}
 
 struct LiquidGlassAmbientBackground: View {
     @Environment(\.colorScheme) private var colorScheme

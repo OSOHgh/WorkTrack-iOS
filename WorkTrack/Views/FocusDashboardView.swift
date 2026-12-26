@@ -118,7 +118,7 @@ struct FocusDashboardView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                LiquidGlassAmbientBackground()
+                MinimalPaperBackground()
 
                 ScrollView {
                     VStack(spacing: 16) {
